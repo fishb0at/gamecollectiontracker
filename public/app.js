@@ -4,6 +4,7 @@ const formHeading = document.querySelector('#form-heading');
 const addButton = document.querySelector('#add-game');
 const searchInput = document.querySelector('#game-search');
 const genreFilters = document.querySelector('#genre-filters');
+const saveNotice = document.querySelector('#save-notice');
 const formStatus = document.querySelector('#form-status');
 const gamesStatus = document.querySelector('#game-status');
 const gamesItems = document.querySelector('#game-items');
@@ -24,6 +25,7 @@ const removeImageButton = document.querySelector('#remove-image');
 
 let editingId = null;
 let busy = false;
+let saveNoticeTimer;
 let activeGenre = '';
 
 const genreOrder = ['Action', 'Adventure', 'Exploration', 'RPG', 'Platformer', 'Puzzle', 'Simulation',
@@ -60,10 +62,14 @@ function filterItems() {
   }
 }
 
+function achievementPercent(unlocked, total) {
+  return total > 0 ? Math.max(0, Math.min(100, (unlocked / total) * 100)) : 0;
+}
+
 function updateProgress() {
   const unlocked = Number(unlockedInput.value) || 0;
   const total = Number(totalInput.value) || 0;
-  const progress = total > 0 ? Math.min(100, (unlocked / total) * 100) : 0;
+  const progress = achievementPercent(unlocked, total);
   progressBar.value = progress;
   progressValue.textContent = `${Number(progress.toFixed(1))}%`;
 }
@@ -245,6 +251,7 @@ async function loadItems() {
       const unlocked = item.achievementsUnlocked ?? 0;
       const total = item.achievementsTotal ?? 0;
       node.querySelector('.achievement-count').textContent = `Achievements: ${unlocked}/${total}`;
+      node.querySelector('.card-achievement-progress').value = achievementPercent(unlocked, total);
       node.querySelector('.game-notes').textContent = item.notes ?? '';
       if (item.thumbnail) {
         const image = node.querySelector('.game-image');
@@ -278,6 +285,16 @@ async function deleteItem(item, article) {
   try {
     const response = await fetch(`/api/game?id=${encodeURIComponent(item._id)}`, { method: 'DELETE' });
     if (!response.ok) throw new Error('Unable to delete the game.');
+    if (!article.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const squeeze = article.animate(
+        [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(.12, .06)', opacity: 0 },
+        ],
+        { duration: 240, easing: 'ease-in', fill: 'forwards' },
+      );
+      await squeeze.finished.catch(() => {});
+    }
     article.remove();
     if (editingId === item._id) clearForm();
     await loadItems();
@@ -324,12 +341,22 @@ form.addEventListener('submit', async (event) => {
       const body = await response.json().catch(() => ({}));
       throw new Error(body.error || 'Unable to save the game.');
     }
+    const createdGame = isEditing ? null : await response.json().catch(() => null);
     if (!isEditing) {
       searchInput.value = '';
       activeGenre = '';
     }
     await loadItems();
     dialog.close();
+    if (!isEditing) {
+      if (createdGame?._id) {
+        const newCard = gamesItems.querySelector(`[data-item-id="${CSS.escape(String(createdGame._id))}"]`);
+        newCard?.classList.add('game-card-added');
+      }
+      clearTimeout(saveNoticeTimer);
+      saveNotice.textContent = 'New game record saved';
+      saveNoticeTimer = setTimeout(() => { saveNotice.textContent = ''; }, 4000);
+    }
   } catch (error) {
     formStatus.textContent = error.message || 'Unable to save the game.';
   } finally {

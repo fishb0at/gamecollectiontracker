@@ -31,6 +31,8 @@
     <div id="game-items"></div>
   </main>
 
+  <div id="save-notice" role="status"></div>
+
   <dialog class="record" id="record-dialog" aria-labelledby="form-heading">
     <header class="record-header">
       <h2 id="form-heading">New Record</h2>
@@ -271,6 +273,7 @@
       <div class="game-details">
         <h2 class="game-title"></h2>
         <p class="achievement-count"></p>
+        <progress class="card-achievement-progress" aria-label="Achievement progress" value="0" max="100"></progress>
         <p class="first-played"></p>
         <p class="last-played"></p>
         <p class="completion-date"></p>
